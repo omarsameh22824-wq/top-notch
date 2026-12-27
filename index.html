@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Top Notch Sports Academy</title>
-<link rel="canonical" href="https://top-notch-sports-academy.vercel.app/">
 <meta name="claude:search" content="Website for a youth football academy with a home page of training and team photos, an animated section on why the academy is top notch, and its mission and vision. A tournament tab shows four age-group leagues with standings, top scorers and match results. Black, red and white sports club style, like a club homepage or league table site.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap">
@@ -259,6 +258,13 @@ td.pts{font-weight:800;font-size:16px}
   </div>
 </section>
 <div class="wrap">
+  <style>
+.shots{position:relative;aspect-ratio:4/3;max-width:820px;margin:24px auto;background:#000;border:3px solid var(--red);border-radius:12px;overflow:hidden}
+.shots img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transform:scale(1.04);transition:opacity .7s,transform 2s}
+.shots img.on{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.shots img{transition:none;transform:none}}
+</style>
+  <div class="shots" id="shots"></div>
   <div class="kpis" id="kpis"></div>
   <div class="grid2">
     <section class="card"><h2>Standings</h2><p class="note" id="st-note"></p><div class="scroll"><table id="table" class="stack"><thead><tr><th class="n">#</th><th>Team</th><th class="n">P</th><th class="n">W</th><th class="n">D</th><th class="n">L</th><th class="n">GF</th><th class="n">GA</th><th class="n">GD</th><th class="n">Pts</th></tr></thead><tbody></tbody></table></div></section>
@@ -312,12 +318,28 @@ const L=[
   5:[['Soccer Fit',2,1,'Top Notch A','Hamza Hesham, Ibrahim Gamal','Hamza Sayed'],['Top Notch B',1,1,'Kemet','Ahmed Mohamed Soliman','Noah Belal']]}}
 ];
 
-/* ---- Knockout results: fill in when played. Format: [home goals, away goals, "home scorers", "away scorers", "penalties e.g. 4-3"] ---- */
+/* ---- Knockout results. Format: [home, home goals, away goals, away, "home scorers", "away scorers", winner (0 = home, 1 = away), "penalties e.g. 2-1"]. Shootout goals are not listed as scorers. ---- */
 const KO={
- '2011':{sf1:null,sf2:null,final:null,bronze:null},
- '2013':{sf1:null,sf2:null,final:null,bronze:null},
- '2015':{sf1:null,sf2:null,final:null,bronze:null},
- '2017':{sf1:null,sf2:null,final:null,bronze:null}
+ '2011':{
+  sf1:['Kemet A',0,1,'Top Notch A','','Badr',1,''],
+  sf2:['Kemet B',0,1,'Top Notch B','','Hago',1,''],
+  bronze:['Kemet B',2,4,'Kemet A','Mohammed Khaled (2)','Omar Tarek (2), Yazeed Ahmed, Hamza Mohamed',1,''],
+  final:['Top Notch B',0,0,'Top Notch A','','',0,'']},
+ '2013':{
+  sf1:['Hamed FC A',1,2,'Kemet A','Marwan Medhat','Malek Hassan (2)',1,''],
+  sf2:['Soccer fit A',1,1,'Top Notch','Abdallah Yasser','Adam Anwar',0,'2-1'],
+  bronze:['Top Notch',0,2,'Hamed FC A','','Mohammed Omar (2)',1,''],
+  final:['Kemet A',3,0,'Soccer fit A','Mohammed Khaled (3)','',0,'']},
+ '2015':{
+  sf1:['Top Notch C',1,1,'Soccer fit B','Hamza Sayed','Karim Mohamed',0,'1-0'],
+  sf2:['Top Notch A',2,1,'Soccer fit A','Attia, Youssef Gomaa','Mazen Elfeky',0,''],
+  bronze:['Soccer fit B',1,1,'Soccer fit A','Ahmed Alaa','Mazen Elfeky',1,''],
+  final:['Top Notch C',2,1,'Top Notch A','Moody (2)','Adam Ahmed',0,'']},
+ '2017':{
+  sf1:['Kemet',3,2,'Top Notch B','Hamza Ghareeb, Khaled Ahmed, Younes Mansour','Adam Sameh, Mohamed Ahmed',0,''],
+  sf2:['Soccer Fit',2,0,'Top Notch A','Ahmed Sameh, Hamza Mohamed','',0,''],
+  bronze:['Top Notch B',1,1,'Top Notch A','Eyad','Mohamed',0,'2-1'],
+  final:['Kemet',0,0,'Soccer Fit','','',1,'']}
 };
 const club=t=>t.replace(/ [ABC]$/,'');
 const parse=s=>s?s.split(/,\s*/).map(x=>{const m=x.match(/^(.*?)(?:\s*\((\d+)\))?$/);return[m[1].trim(),+(m[2]||1)]}):[];
@@ -331,51 +353,65 @@ for(const l of L){
     if(hg>ag){H.w++;A.l++;H.pts+=3}else if(hg<ag){A.w++;H.l++;A.pts+=3}else{H.d++;A.d++;H.pts++;A.pts++}
     add(hs,h);add(as,a);
   }
+  for(const [h,,,a,hs,as] of Object.values(KO[l.id])){add(hs,h);add(as,a)}
   l.table=Object.values(T).map(r=>({...r,gd:r.gf-r.ga})).sort((x,y)=>y.pts-x.pts||y.gd-x.gd||y.gf-x.gf||x.team.localeCompare(y.team));
   l.scorers=Object.values(S).sort((x,y)=>y.g-x.g||x.name.localeCompare(y.name)).map(s=>[s.name,s.teams.join(' / '),s.g]);
 }
 
 let cur=L[3], showAll=false;
 
+const crown=' <span role="img" aria-label="crown">👑</span>';
 function renderTabs(){
   $('#tabs').innerHTML=L.map(l=>`<button role="tab" id="tab-${l.id}" aria-selected="${l===cur}">${esc(l.name)}<small>League</small></button>`).join('');
 }
+/* ---- Tournament photos per league. Add a file to img/ and list it here. ---- */
+const PHOTOS={
+ '2011':[['8974','Squad with their coaches'],['8632','Team line-up with their coach'],['8900','On the ball']],
+ '2013':[['8624','Celebrating a moment'],['8602','Pride in the badge'],['8758','One against one']],
+ '2015':[['8977','Squad with their coaches'],['9004','Award winner'],['9000','Trophy presentation']],
+ '2017':[['8982','Squad with their coaches'],['8841','On the pitch with the coaches']]
+};
+let slide=0;
+function photos(){
+  slide=0;
+  $('#shots').innerHTML=PHOTOS[cur.id].map(([f,c],i)=>`<img class="${i?'':'on'}" src="img/t-${f}.jpg" alt="${c}">`).join('');
+}
+setInterval(()=>{const im=$('#shots').children;if(im.length<2)return;im[slide].classList.remove('on');slide=(slide+1)%im.length;im[slide].classList.add('on')},2000);
 function render(){
   renderTabs();
   const t=cur.table, top=cur.scorers[0], goals=cur.scorers.reduce((s,x)=>s+x[2],0);
   const leaders=cur.scorers.filter(s=>s[2]===top[2]).map(s=>s[0]).join(' & ');
   $('#kpis').innerHTML=`
    <div class="kpi"><span>Top of the table</span><b>${esc(t[0].team)}</b><em>${t[0].pts} pts</em></div>
-   <div class="kpi"><span>Top scorer</span><b>${esc(leaders)}</b><em>${top[2]} goals</em></div>
+   <div class="kpi"><span>Top scorer</span><b>${esc(leaders)}${crown}</b><em>${top[2]} goals</em></div>
    <div class="kpi"><span>Scorers on the board</span><b>${cur.scorers.length} players</b><em>${goals} goals credited</em></div>`;
   $('#st-note').textContent=`Updated after matchday ${cur.after}`;
   $('#table tbody').innerHTML=t.map((r,i)=>`<tr class="${i<4?'lead':''} ${i===3&&t.length>4?'cut':''}"><td class="n">${i+1}</td><td><b>${esc(r.team)}</b></td><td class="n">${r.p}</td><td class="n">${r.w}</td><td class="n">${r.d}</td><td class="n">${r.l}</td><td class="n">${r.gf}</td><td class="n">${r.ga}</td><td class="n ${r.gd>0?'pos':r.gd<0?'neg':''}">${r.gd>0?'+':''}${r.gd}</td><td class="n pts">${r.pts}</td></tr>`).join('');
 
-  const ko=KO[cur.id]||{}, q=t.slice(0,4).map(r=>r.team);
-  const res=(m,h,a)=>{if(!m||h==null||a==null)return null;const[hg,ag,,,pen]=m;let w=hg>ag?0:hg<ag?1:null;if(w===null&&pen){const[p1,p2]=pen.split('-').map(Number);w=p1>p2?0:1}return w===null?null:{w,win:w?a:h,lose:w?h:a}};
-  const sf1=res(ko.sf1,q[0],q[3]), sf2=res(ko.sf2,q[1],q[2]);
-  const tie=(title,cls,h,a,sh,sa,m,r,ph,pa)=>{const tm=(name,seed,g,side)=>`<div class="tm ${r?(r.w===side?'win':'lose'):''}"><span class="sd">${seed??'–'}</span><span class="nm ${name?'':'tbd'}">${esc(name||(side?pa:ph)||'To be decided')}</span><span class="gl">${m?m[side]:''}</span></div>`;
-    const ft=m?[m[2],m[3]].filter(Boolean).join(' · ')+(m[4]?` (pens ${m[4]})`:''):'';
-    return `<div class="tie ${cls}"><header><span>${title}</span><span>${m?'Full time':'Upcoming'}</span></header>${tm(h,sh,null,0)}${tm(a,sa,null,1)}${ft?`<div class="ft">${esc(ft)}</div>`:''}</div>`};
-  const seed=n=>t.findIndex(r=>r.team===n)+1||null;
-  const fin=res(ko.final,sf1?.win,sf2?.win), br=res(ko.bronze,sf1?.lose,sf2?.lose);
-  const T=(title,cls,h,a,m,r,ph,pa)=>tie(title,cls,h,a,h?seed(h):null,a?seed(a):null,m,r,ph,pa);
-  $('#ko-note').textContent=`Top 4 qualify. Semi-final 1: 1st vs 4th · Semi-final 2: 2nd vs 3rd. Line-up based on the table after matchday ${cur.after}.`;
-  $('#bracket').innerHTML=`<div class="bracket"><div class="col">${T('Semi-final 1 · 1st vs 4th','',q[0],q[3],ko.sf1,sf1)}${T('Semi-final 2 · 2nd vs 3rd','',q[1],q[2],ko.sf2,sf2)}</div><div class="join" aria-hidden="true"></div><div class="col">${T('Final','final',sf1?.win||'',sf2?.win||'',ko.final,fin,'Winner semi-final 1','Winner semi-final 2')}</div></div>
-   <div class="bronze">${T('Bronze final · 3rd place','',sf1?.lose||'',sf2?.lose||'',ko.bronze,br,'Loser semi-final 1','Loser semi-final 2')}</div>`;
-  if(fin)$('#kpis').firstElementChild.innerHTML=`<span>Champions</span><b>${esc(fin.win)}</b><em>Final winner</em>`;
+  const ko=KO[cur.id];
+  const seed=n=>t.findIndex(r=>r.team===n)+1||'–';
+  const tie=(title,cls,m)=>{const [h,hg,ag,a,hs,as,w,pen]=m;
+    const tm=(name,g,side)=>`<div class="tm ${w===side?'win':'lose'}"><span class="sd">${seed(name)}</span><span class="nm">${esc(name)}${cls&&w===side?crown:''}</span><span class="gl">${g}</span></div>`;
+    const ft=[hs,as].filter(Boolean).join(' · ')+(hg===ag?` (${w?a:h} won ${pen?pen+' ':''}on penalties)`:'');
+    return `<div class="tie ${cls}"><header><span>${title}</span><span>Full time</span></header>${tm(h,hg,0)}${tm(a,ag,1)}${ft?`<div class="ft">${esc(ft)}</div>`:''}</div>`};
+  const champ=ko.final[6]?ko.final[3]:ko.final[0];
+  $('#ko-note').textContent='Semi-finals, bronze final and final.';
+  $('#bracket').innerHTML=`<div class="bracket"><div class="col">${tie('Semi-final 1','',ko.sf1)}${tie('Semi-final 2','',ko.sf2)}</div><div class="join" aria-hidden="true"></div><div class="col">${tie('Final','final',ko.final)}</div></div>
+   <div class="bronze">${tie('Bronze final · 3rd place','',ko.bronze)}</div>`;
+  $('#kpis').firstElementChild.innerHTML=`<span>Champions</span><b>${esc(champ)}${crown}</b><em>Final winner</em>`;
   const max=top[2], list=showAll?cur.scorers:cur.scorers.slice(0,8);
   let rank=0,prev=null;
   $('#scorers').innerHTML=cur.scorers.map((s,i)=>{if(s[2]!==prev){rank=i+1;prev=s[2]}return [s,rank]}).slice(0,list.length).map(([s,r])=>
-   `<div class="sc ${s[2]===max?'top':''}"><span class="r">${r}</span><span class="nm">${esc(s[0])} <span class="tm">· ${esc(s[1])}</span></span><span class="g">${s[2]}</span><span class="bar"><i style="width:${s[2]/max*100}%"></i></span></div>`).join('')
+   `<div class="sc ${s[2]===max?'top':''}"><span class="r">${r}</span><span class="nm">${esc(s[0])}${s[2]===max?crown:''} <span class="tm">· ${esc(s[1])}</span></span><span class="g">${s[2]}</span><span class="bar"><i style="width:${s[2]/max*100}%"></i></span></div>`).join('')
    +(cur.scorers.length>8?`<button class="more" id="more">${showAll?'Show top 8':'Show all '+cur.scorers.length+' scorers'}</button>`:'');
   $('#results').innerHTML=Object.keys(cur.results).sort((a,b)=>b-a).map(md=>`<div class="md"><h3>Matchday ${md}</h3><div class="matches">${cur.results[md].map(m=>`
    <div class="m"><div class="row"><div class="tn h">${esc(m[0])}</div><div class="s">${m[1]} – ${m[2]}</div><div class="tn a">${esc(m[3])}</div></div>
    <div class="gs"><div>${esc(m[4]||'—')}</div><div></div><div>${esc(m[5]||'—')}</div></div>${m[6]?`<span class="tag">${esc(m[6])}</span>`:''}</div>`).join('')}</div></div>`).join('');
 }
-$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=L.find(l=>'tab-'+l.id===b.id);showAll=false;render();try{localStorage.setItem('tn-league',cur.id)}catch(_){}});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=L.find(l=>'tab-'+l.id===b.id);showAll=false;render();photos();try{localStorage.setItem('tn-league',cur.id)}catch(_){}});
 $('#scorers').addEventListener('click',e=>{if(e.target.id==='more'){showAll=!showAll;render()}});
 try{const s=localStorage.getItem('tn-league');const f=L.find(l=>l.id===s);if(f)cur=f}catch(_){}
+photos();
 render();
 
 /* ---- routing ---- */
